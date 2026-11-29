@@ -188,3 +188,13 @@
 .earnings-calendar-wrapper [role="listitem"] > .fc-forma-bCs.fc-forma-IJJ {
   padding: 0;
 }
+
+/* Subtle interactive hint for clickable past day cells (add historical event) */
+.earnings-calendar-wrapper .fc-past-clickable {
+  cursor: pointer;
+  transition: background-color 120ms ease;
+}
+
+.earnings-calendar-wrapper .fc-past-clickable:hover {
+  background-color: rgba(59, 130, 246, 0.06);
+}
