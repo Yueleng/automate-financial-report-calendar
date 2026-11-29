@@ -251,10 +251,10 @@ class RefreshService:
             coalesce=True,
             misfire_grace_time=3600,
         )
-        if self.settings.alphavantage_api_key and not self._has_events():
+        if self.settings.alphavantage_api_key and not self._has_successful_refresh():
             """
             First start: populate the database right away instead of waiting for cron.
-            If the server starts and no events are stored yet (but an API key is provided),
+            If the server starts and no refresh has succeeded yet (even if manual events exist),
             it schedules a one-off run (id="initial-refresh") 1 second in the future to seed data immediately.
             """
             scheduler.add_job(
@@ -289,6 +289,6 @@ class RefreshService:
         until = latest.started_at + timedelta(seconds=self.settings.refresh_cooldown_seconds)
         return until if until > datetime.now(timezone.utc) else None
 
-    def _has_events(self) -> bool:
+    def _has_successful_refresh(self) -> bool:
         with self.session_factory() as session:
-            return JobRepo(session).has_events()
+            return JobRepo(session).last_success() is not None
