@@ -316,7 +316,7 @@ export function EventDialog({
               <div className="col-span-2 rounded-lg border border-border/30 bg-card/50 p-3">
                 <div className="flex items-center gap-1.5 text-xs text-muted-foreground mb-1">
                   <TrendingUpIcon className="w-3.5 h-3.5 text-muted-foreground" />
-                  <span>Consensus EPS Estimate</span>
+                  <span>{isManual ? "EPS" : "Consensus EPS Estimate"}</span>
                 </div>
                 <p className="text-base font-semibold text-foreground">
                   {report.estimate ? (
@@ -331,7 +331,9 @@ export function EventDialog({
                     </>
                   ) : (
                     <span className="text-muted-foreground font-normal text-sm">
-                      Not disclosed / consensus pending
+                      {isManual
+                        ? "Not recorded"
+                        : "Not disclosed / consensus pending"}
                     </span>
                   )}
                 </p>

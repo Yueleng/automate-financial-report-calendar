@@ -409,11 +409,11 @@ function ManualEventDialogInner({
             </div>
           </div>
 
-          {/* EPS Estimate & Currency */}
+          {/* EPS & Currency */}
           <div className="grid grid-cols-3 gap-3">
             <div className="col-span-2 space-y-1.5">
               <Label htmlFor="manual-estimate" className="text-xs font-medium">
-                EPS Estimate{" "}
+                EPS{" "}
                 <span className="text-muted-foreground font-normal">
                   (optional)
                 </span>
