@@ -11,21 +11,30 @@ import formaTheme from "@fullcalendar/react/themes/forma";
 import "@fullcalendar/react/skeleton.css";
 import "@fullcalendar/react/themes/forma/theme.css";
 
+import { toast } from "sonner";
 import { Report } from "@/lib/api";
 import { getSymbolColor, RESCHEDULED_STYLE } from "@/lib/colors";
 import { EventDialog } from "@/components/event-dialog";
+import {
+  getTodayDateString,
+  toLocalDateString,
+} from "@/components/manual-event-dialog";
 import { AlertCircleIcon, PaperclipIcon } from "lucide-react";
 
-import type { EventClickInfo } from "@fullcalendar/react";
+import type { DateClickInfo, EventClickInfo } from "@fullcalendar/react";
 
 interface EarningsCalendarProps {
   reports: Report[];
   onReportsChange?: () => void | Promise<unknown>;
+  onPastDateClick?: (dateStr: string) => void;
+  onEditManual?: (report: Report) => void;
 }
 
 export function EarningsCalendar({
   reports,
   onReportsChange,
+  onPastDateClick,
+  onEditManual,
 }: EarningsCalendarProps) {
   const [selectedReportId, setSelectedReportId] = useState<string | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -56,6 +65,18 @@ export function EarningsCalendar({
     }
   };
 
+  const handleDateClick = (info: DateClickInfo) => {
+    const clickedDate = toLocalDateString(info.date);
+    const todayStr = getTodayDateString();
+    if (clickedDate < todayStr) {
+      onPastDateClick?.(clickedDate);
+    } else {
+      toast.info(
+        "Future events are synced automatically from Alpha Vantage. Click a past date to add a historical report.",
+      );
+    }
+  };
+
   return (
     <div className="w-full relative earnings-calendar-wrapper">
       <FullCalendar
@@ -76,6 +97,12 @@ export function EarningsCalendar({
         }}
         events={events}
         eventClick={handleEventClick}
+        dateClick={handleDateClick}
+        dayCellClass={(arg) =>
+          toLocalDateString(arg.date) < getTodayDateString()
+            ? "fc-past-clickable"
+            : ""
+        }
         dayMaxEvents={3}
         height="auto"
         eventContent={(eventInfo) => {
@@ -135,6 +162,14 @@ export function EarningsCalendar({
                 )}
               </div>
               <div className="flex items-center gap-1 shrink-0">
+                {report.source === "manual" && (
+                  <span
+                    className="text-[9px] uppercase tracking-wider opacity-85 bg-black/25 px-1 rounded border border-white/15"
+                    title="Manually added historical event"
+                  >
+                    Manual
+                  </span>
+                )}
                 {report.attachments?.length > 0 && (
                   <span
                     className="inline-flex items-center gap-0.5 text-[10px] opacity-90 font-mono bg-black/25 px-1 rounded"
@@ -161,6 +196,7 @@ export function EarningsCalendar({
         open={dialogOpen}
         onOpenChange={setDialogOpen}
         onAttachmentsChange={onReportsChange}
+        onEditManual={onEditManual}
       />
     </div>
   );
