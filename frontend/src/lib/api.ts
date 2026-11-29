@@ -15,11 +15,21 @@ export interface Report {
   fiscal_date_ending: string; // YYYY-MM-DD
   estimate: string;
   currency: string;
+  source: "alpha_vantage" | "manual";
   rescheduled_to: string | null;
   status: "active" | "rescheduled";
   first_seen_at: string | null;
   last_seen_at: string | null;
   attachments: Attachment[];
+}
+
+export interface ManualReportPayload {
+  symbol: string;
+  report_date: string; // YYYY-MM-DD
+  fiscal_date_ending: string; // YYYY-MM-DD
+  estimate?: string;
+  currency?: string;
+  force?: boolean;
 }
 
 export interface ReportsResponse {
@@ -78,7 +88,18 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
     try {
       data = await res.json();
       if (typeof data === "object" && data !== null && "detail" in data) {
-        errorMessage = String((data as { detail: unknown }).detail);
+        const detail = (data as { detail: unknown }).detail;
+        if (typeof detail === "string") {
+          errorMessage = detail;
+        } else if (
+          typeof detail === "object" &&
+          detail !== null &&
+          "message" in detail
+        ) {
+          errorMessage = String((detail as { message: unknown }).message);
+        } else {
+          errorMessage = JSON.stringify(detail);
+        }
       }
     } catch {
       // not JSON
@@ -170,7 +191,18 @@ export async function uploadReportAttachment(
     try {
       data = await res.json();
       if (typeof data === "object" && data !== null && "detail" in data) {
-        errorMessage = String((data as { detail: unknown }).detail);
+        const detail = (data as { detail: unknown }).detail;
+        if (typeof detail === "string") {
+          errorMessage = detail;
+        } else if (
+          typeof detail === "object" &&
+          detail !== null &&
+          "message" in detail
+        ) {
+          errorMessage = String((detail as { message: unknown }).message);
+        } else {
+          errorMessage = JSON.stringify(detail);
+        }
       }
     } catch {
       // not JSON
@@ -195,7 +227,65 @@ export async function deleteAttachment(attachmentId: string): Promise<void> {
     try {
       data = await res.json();
       if (typeof data === "object" && data !== null && "detail" in data) {
-        errorMessage = String((data as { detail: unknown }).detail);
+        const detail = (data as { detail: unknown }).detail;
+        if (typeof detail === "string") {
+          errorMessage = detail;
+        } else if (
+          typeof detail === "object" &&
+          detail !== null &&
+          "message" in detail
+        ) {
+          errorMessage = String((detail as { message: unknown }).message);
+        } else {
+          errorMessage = JSON.stringify(detail);
+        }
+      }
+    } catch {
+      // not JSON
+    }
+    throw new ApiError(res.status, errorMessage, data);
+  }
+}
+
+export async function createManualReport(
+  payload: ManualReportPayload,
+): Promise<Report> {
+  return request<Report>("/api/reports", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function updateManualReport(
+  eventId: string,
+  payload: ManualReportPayload,
+): Promise<Report> {
+  return request<Report>(`/api/reports/${encodeURIComponent(eventId)}`, {
+    method: "PUT",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function deleteManualReport(eventId: string): Promise<void> {
+  const res = await fetch(`/api/reports/${encodeURIComponent(eventId)}`, {
+    method: "DELETE",
+  });
+
+  if (!res.ok) {
+    let errorMessage = `HTTP ${res.status}: ${res.statusText}`;
+    let data: unknown;
+    try {
+      data = await res.json();
+      if (typeof data === "object" && data !== null && "detail" in data) {
+        const detail = (data as { detail: unknown }).detail;
+        errorMessage =
+          typeof detail === "string"
+            ? detail
+            : typeof detail === "object" &&
+                detail !== null &&
+                "message" in detail
+              ? String((detail as { message: unknown }).message)
+              : JSON.stringify(detail);
       }
     } catch {
       // not JSON

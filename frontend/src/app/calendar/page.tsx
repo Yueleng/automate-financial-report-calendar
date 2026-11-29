@@ -5,11 +5,13 @@ import useSWR from "swr";
 import { toast } from "sonner";
 import {
   ApiError,
+  Report,
   fetchReports,
   fetchWatchlist,
   getCalendarIcsUrl,
 } from "@/lib/api";
 import { EarningsCalendar } from "@/components/earnings-calendar";
+import { ManualEventDialog } from "@/components/manual-event-dialog";
 import { SymbolFilter } from "@/components/symbol-filter";
 import { RefreshButton } from "@/components/refresh-button";
 import {
@@ -21,7 +23,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Card, CardContent } from "@/components/ui/card";
-import { CalendarIcon, Share2Icon, ClockIcon } from "lucide-react";
+import { CalendarIcon, Share2Icon, ClockIcon, PlusIcon } from "lucide-react";
 
 export default function CalendarPage() {
   // get reports data
@@ -60,11 +62,41 @@ export default function CalendarPage() {
   // or appearing after a refresh are visible by default.
   const [hiddenSymbols, setHiddenSymbols] = useState<string[]>([]);
 
-  // derive all symbols from the watchlist (single source of truth)
-  const allSymbols = useMemo(
-    () => (watchlistData?.items ?? []).map((item) => item.symbol).sort(),
+  // Manual event Add / Edit dialog state
+  const [manualDialogOpen, setManualDialogOpen] = useState(false);
+  const [manualInitialDate, setManualInitialDate] = useState<string | null>(
+    null,
+  );
+  const [editingManualEvent, setEditingManualEvent] = useState<Report | null>(
+    null,
+  );
+
+  const watchlistItems = useMemo(
+    () => watchlistData?.items ?? [],
     [watchlistData],
   );
+
+  // derive all symbols from the watchlist (single source of truth)
+  const allSymbols = useMemo(
+    () => watchlistItems.map((item) => item.symbol).sort(),
+    [watchlistItems],
+  );
+
+  const openAddManualDialog = (dateStr?: string) => {
+    if (watchlistItems.length === 0) {
+      toast.info("Add at least one symbol to your Watchlist first.");
+      return;
+    }
+    setEditingManualEvent(null);
+    setManualInitialDate(dateStr ?? null);
+    setManualDialogOpen(true);
+  };
+
+  const openEditManualDialog = (report: Report) => {
+    setManualInitialDate(null);
+    setEditingManualEvent(report);
+    setManualDialogOpen(true);
+  };
 
   // derive the active selected symbols from the all symbols and hidden symbols
   // algo: allSymbols - hiddenSymbols
@@ -127,7 +159,7 @@ export default function CalendarPage() {
           </h1>
           <div className="flex items-center gap-3 mt-1.5 text-xs text-muted-foreground">
             <span>
-              {reports.length} report{reports.length === 1 ? "" : "s"} scheduled
+              {reports.length} report{reports.length === 1 ? "" : "s"}
             </span>
             {updatedAt && (
               <>
@@ -141,7 +173,29 @@ export default function CalendarPage() {
           </div>
         </div>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-2.5 flex-wrap">
+          <TooltipProvider>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => openAddManualDialog()}
+                  disabled={watchlistItems.length === 0}
+                  className="border-border/60 hover:bg-accent text-foreground/80"
+                >
+                  <PlusIcon className="w-3.5 h-3.5 mr-1.5 text-blue-400" />
+                  Add Past Event
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>
+                {watchlistItems.length === 0
+                  ? "Add a symbol to your Watchlist first"
+                  : "Manually record a historical earnings event (or click any past day on the calendar)"}
+              </TooltipContent>
+            </Tooltip>
+          </TooltipProvider>
+
           <TooltipProvider>
             <Tooltip>
               {/* `asChild` prevents TooltipTrigger from rendering its own default <button>,
@@ -211,25 +265,57 @@ export default function CalendarPage() {
               </p>
             </div>
           ) : reports.length === 0 ? (
-            <div className="text-center py-16 space-y-3">
+            <div className="text-center py-16 space-y-4">
               <CalendarIcon className="w-12 h-12 text-zinc-600 mx-auto" />
-              <h3 className="text-lg font-medium text-foreground/80">
-                No earnings events found
-              </h3>
-              <p className="text-sm text-muted-foreground max-w-md mx-auto">
-                No financial reports are currently stored. Click &quot;Refresh
-                Now&quot; to fetch the latest market schedule from Alpha
-                Vantage, or check your Watchlist.
-              </p>
+              <div className="space-y-1.5">
+                <h3 className="text-lg font-medium text-foreground/80">
+                  No earnings events found
+                </h3>
+                <p className="text-sm text-muted-foreground max-w-md mx-auto">
+                  No financial reports are currently stored. Click &quot;Refresh
+                  Now&quot; to fetch upcoming schedules from Alpha Vantage, or
+                  add a past historical report manually.
+                </p>
+              </div>
+              {watchlistItems.length > 0 && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => openAddManualDialog()}
+                >
+                  <PlusIcon className="w-3.5 h-3.5 mr-1.5 text-blue-400" />
+                  Add Past Event
+                </Button>
+              )}
             </div>
           ) : (
             <EarningsCalendar
               reports={filteredReports}
               onReportsChange={() => mutate()}
+              onPastDateClick={(dateStr) => openAddManualDialog(dateStr)}
+              onEditManual={openEditManualDialog}
             />
           )}
         </CardContent>
       </Card>
+
+      <ManualEventDialog
+        open={manualDialogOpen}
+        onOpenChange={(nextOpen) => {
+          setManualDialogOpen(nextOpen);
+          if (!nextOpen) {
+            setEditingManualEvent(null);
+            setManualInitialDate(null);
+          }
+        }}
+        watchlist={watchlistItems}
+        existingReports={reports}
+        initialDate={manualInitialDate}
+        eventToEdit={editingManualEvent}
+        onSaved={async () => {
+          await mutate();
+        }}
+      />
     </div>
   );
 }
