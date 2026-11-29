@@ -35,6 +35,7 @@ class EarningsEventRow(Base):
     fiscal_date_ending: Mapped[date] = mapped_column(Date)
     estimate: Mapped[str] = mapped_column(Text, default="")
     currency: Mapped[str] = mapped_column(Text, default="")
+    source: Mapped[str] = mapped_column(Text, default="alpha_vantage", server_default="alpha_vantage")
     # Non-null marks a reschedule notice kept at the old date.
     rescheduled_to: Mapped[date | None] = mapped_column(Date, nullable=True)
     first_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
