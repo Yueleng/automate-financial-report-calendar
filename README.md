@@ -1,13 +1,13 @@
 # Financial Reports Calendar
 
-Tracks upcoming earnings dates for a watchlist of companies and shows them in a calendar.
+Tracks upcoming and historical earnings dates for a watchlist of companies, with PDF financial report attachments and a calendar view.
 
 - **Backend:** FastAPI + Postgres (SQLAlchemy, Alembic). A daily job pulls Alpha Vantage's earnings calendar.
-- **Frontend:** Next.js calendar and watchlist editor.
-- **Database:** the watchlist and all earnings events live in Postgres.
+- **Frontend:** Next.js calendar, watchlist editor, manual past-event form, and inline split-view PDF preview.
+- **Database:** the watchlist, earnings events, and attachment metadata live in Postgres.
   - Configuration (the watchlist) is not stored in the repo.
-  - Events are **persistent**. Past events and "rescheduled to ..." notices are never deleted.
-- **Feed:** `GET /api/calendar.ics` serves an iCalendar feed you can subscribe to, if the backend is reachable.
+  - Provider-synced events are **persistent** — past events and "rescheduled to ..." notices are never deleted.
+- **Feed:** `GET /api/calendar.ics` serves an iCalendar feed of provider-synced watched events (excludes manually added past entries), if the backend is reachable.
 
 ## Setup
 
@@ -35,13 +35,28 @@ The previous `watchlist.csv` was removed from the repo. Recover it with `git sho
 
 ## How refreshes work
 
-1. The job runs daily (`REFRESH_CRON`, default `0 6 * * *` in `REFRESH_TZ`), on first start when no events exist, and via "Refresh now" (5-minute cooldown).
+1. The job runs daily (`REFRESH_CRON`, default `0 6 * * *` in `REFRESH_TZ`), on first start when no refresh has succeeded yet (even if manual events exist), and via "Refresh now" (5-minute cooldown).
 2. The raw provider response is stored in `provider_snapshots`. Watchlist edits re-sync from that snapshot, so they cost no API call.
 3. Events are upserted into `earnings_events`.
    - If the provider moves a report date for the same fiscal period, the old row is kept with `rescheduled_to` set. It stays visible permanently.
+   - Manually added events (`source = "manual"`) are skipped during syncs so refreshes never overwrite or reschedule them.
    - Events of symbols later removed from the watchlist are kept but hidden. Use `?include_unwatched=true` to see them.
 4. Run history, status and cooldown are stored in `job_runs`, so they survive restarts.
    A Postgres advisory lock prevents overlapping refreshes, even across workers.
+
+## Manual past events
+
+Future events are synced from Alpha Vantage. To record historical reports for a watchlist company, click any past date on the calendar or use **Add Past Event** (backed by `POST /api/reports`, `PUT /api/reports/{event_id}`, and `DELETE /api/reports/{event_id}`):
+
+- Enforces watchlist membership, a strictly past `report_date` (in `REFRESH_TZ`), and `fiscal_date_ending <= report_date`.
+- Blocks exact `(symbol, report_date)` duplicates and warns on duplicate fiscal periods or events within 60 days (overrideable with confirmation).
+- Provider-synced events cannot be edited or deleted. Deleting a manual event also removes its attached PDFs from storage.
+
+## PDF report attachments
+
+PDFs (press releases, 10-Q/10-K, earnings decks; up to 50 MB) can be attached to any event — including while creating a manual event — and previewed inline in a split-view dialog (`/api/reports/{event_id}/attachments` and `/api/attachments/{id}`).
+
+- Set `STORAGE_BACKEND=local` (default, writes to `LOCAL_STORAGE_DIR`, default `data/uploads`) or `STORAGE_BACKEND=s3` (see `.env.example` for `S3_*` settings).
 
 ## Tests
 
